@@ -1,0 +1,6 @@
+{
+  "name": "orchestrate",
+  "displayName": "Orchestrate",
+  "version": "1.0.0",
+  "description": "Opus leads a team of Haiku and Sonnet helpers on a coding job, in one of three modes: 1 Token saver, 2 Improve, 3 Parallel builder. Type /orchestrate to start."
+}
