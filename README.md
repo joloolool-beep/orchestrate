@@ -26,3 +26,6 @@ Start it in a new session, because a long conversation makes every step cost mor
 - You need Python 3 for the cost estimate, and a plan that includes Opus.
 - In practice jobs, Token saver was 52% and 62% cheaper on mostly simple work, and about twice as slow. On one job with a hard question it cost 42% more. That was fixed afterwards, but the whole job wasn't run again. Each was measured once, so these are rough.
 - The cost script only reads your own session's usage numbers on your computer. It sends nothing anywhere.
+
+## License
+MIT, see [LICENSE](LICENSE). Use it, change it and share it, just keep the notice.
