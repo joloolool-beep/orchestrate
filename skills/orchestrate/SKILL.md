@@ -6,7 +6,7 @@ argument-hint: "[1 | 2 | 3] [what to do]"
 
 # Orchestrate
 
-Opus decides, briefs and checks. Haiku and Sonnet helpers do the work. What costs money is Opus's own reading, writing and steps, because every step reads the whole conversation again. So size the job up first, then keep your own steps few.
+Opus decides, briefs and checks. Haiku and Sonnet helpers do the work. What costs money is Opus's own reading, writing and steps, because every step reads the whole conversation again. So size the job up first, then keep your own steps few. Long waits cost, too: after five minutes without a step, a helper pays for everything it has read again. So long test runs wait with Haiku, never with an Opus helper.
 
 **Quality comes first, in every mode.** The result is as good as if Opus had done it alone, only the labor is cheaper. Never skip a check to save, and never hand over something you'd have done better without saying so.
 
