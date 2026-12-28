@@ -1,67 +1,66 @@
 ---
 name: orchestrate
-description: Opus leads a team of Haiku and Sonnet helpers on a coding job, in one of three modes: 1 Token saver (same quality, cheaper on medium and big jobs, with an estimate and a real count), 2 Improve (keeps looking for ways to make the result better, the user decides), 3 Parallel builder (splits the job and builds the parts at the same time). Use when the user types /orchestrate, asks for one of these modes or the model team, or when a brief for this session says to use it. Works in any project.
-argument-hint: "[1 | 2 | 3] [what to do]"
+description: Opus leads a team of cheap helpers on a coding job, in one of two modes: 1 Token saver (same quality for less, because Haiku helpers do the labor in parallel; with an estimate and a real count), 2 Improve (the same team, plus a scout who keeps looking for ways to make the result better; the user decides). Use when the user types /orchestrate, asks for one of these modes or the model team, or when a brief for this session says to use it. Works in any project.
+argument-hint: "[1 | 2] [what to do]"
 ---
 
 # Orchestrate
 
-Opus decides, briefs and checks. Haiku and Sonnet helpers do the work. What costs money is Opus's own reading, writing and steps, because every step reads the whole conversation again. So size the job up first, then keep your own steps few. Long waits cost, too: after five minutes without a step, a helper pays for everything it has read again. So long test runs wait with Haiku, never with an Opus helper.
+One Opus decides, does the hard thinking and checks. Haiku helpers do the labor, all at the same time. What costs money is what Opus reads for the first time, what it writes, and every break over five minutes. So working in parallel isn't a mode of its own anymore: it's how the savings come about.
 
-**Quality comes first, in every mode.** The result is as good as if Opus had done it alone, only the labor is cheaper. Never skip a check to save, and never hand over something you'd have done better without saying so.
+**Quality comes first, in both modes.** The result is as good as if Opus had done it alone. Never skip a check to save, and never hand over something you'd have done better without saying so.
 
 ## Which mode
 | | Mode | For |
 |---|---|---|
-| 1 | **Token saver** | The same quality for less, on medium and big jobs |
-| 2 | **Improve** | The job, plus somebody who keeps asking what could be better |
-| 3 | **Parallel builder** | Done sooner, with several builders at once |
+| 1 | **Token saver** | The same quality for less. Big jobs take about as long as with Opus alone, small ones longer |
+| 2 | **Improve** | The same, plus somebody who keeps asking what could be better |
 
-**Named already?** `/orchestrate-1`, `-2` or `-3`, or a number or name after `/orchestrate`: start with it, don't ask.
+**Named already** (`/orchestrate-1`, `-2`, or a number or name after `/orchestrate`)? Start with it, don't ask. Somebody asks for 3, "parallel" or "fast"? That's mode 1 now. Say so in half a sentence.
 
-**Not named?** Show the menu first, before anything else: AskUserQuestion, header "Mode", question "Which mode should the team work in?", with these three options in this order:
-- "1 Token saver": Same quality, cheaper. Opus decides and checks, Haiku and Sonnet do the labor. You get an estimate first and the real count after. Usually slower.
-- "2 Improve": A scout keeps looking for ways to make it better while the team works. Clear mistakes get fixed, everything else you decide.
-- "3 Parallel builder": A planner splits the job, and several helpers build at once. For speed.
+**Not named?** AskUserQuestion first, before anything else: header "Mode", question "Which mode should the team work in?", options in this order:
+- "1 Token saver": Same quality for less. Opus decides and checks, cheap helpers do the labor all at once. You get an estimate first and the real count after.
+- "2 Improve": The same team, plus a scout who keeps looking for ways to make it better. Clear mistakes get fixed, everything else you decide.
 
-If the task clearly fits one of them best, add "(Recommended)" to that one, but keep the order, because the numbers are the shortcuts. Nobody there to answer (a brief from another session)? Take 1.
-
-The mode stays on for the whole conversation, until the user picks another one. No task yet? Say in one line which mode is on, and ask what to work on.
+Nobody there to answer? Take 1. The mode stays on for the whole conversation. No task yet? Say which mode is on, and ask what to work on.
 
 ## 1. Size it up
-One call: file list and sizes of what the job touches, how the tests run, and the estimate:
+One call, with the file sizes if you don't know them:
 
 ```
-python3 "${CLAUDE_PLUGIN_ROOT}/skills/orchestrate/scripts/tokens.py" plan --session ${CLAUDE_SESSION_ID} --read <files or folders the job has to read> --lines <new or changed lines, roughly> --fixes <bugs> --questions <questions one look can answer> --hunts <questions that need experiments>
+python3 "${CLAUDE_PLUGIN_ROOT}/skills/orchestrate/scripts/tokens.py" plan --session ${CLAUDE_SESSION_ID} --read <only the files the job really needs> --lines <new or changed lines> --fixes <bugs> --questions <questions one look can answer> --hunts <questions that need experiments> --tune <goals only reached by changing, running and looking again> --pages <pages to look at>
 ```
 
-(No need to read the script. `--read` gets only the files the job really needs. A whole folder makes Opus alone look dearer than it is, and then the savings are wrong. `--hunts` counts topics, so "worse candy or silly prices, can they cheat?" is one. `--lines` counts what gets written in the end, and tests are usually shorter than you'd think.)
+Tell the user in two lines what came out, and call it an estimate. No need to ask before you go on.
+- **"too small"** or **"saves little"** (mostly tuning): in mode 1 say so and do it yourself, without a team. In mode 2 go on.
+- **"long conversation"**: say in one line that a new session would be cheaper, and by how much.
 
-Tell the user in two or three lines what came out: about what the job would take with Opus alone and with the team, how much that saves, and whether it's big enough. It's an estimate, so call it one. In Token saver also say that it takes longer: two to three times as long as Opus alone in the practice jobs.
-
-- **"too small"**: in Token saver, say so and do the job yourself without a team. The other two modes are about quality or speed, so go on if the user picked one.
-- **"worth it"**: go on. No need to ask first.
-
-**In plan mode** (nothing may be changed until the user approves): don't start the lead yet. In any mode, let `orchestrate:team-planner` plan with "plan mode" in the brief, first one for the outline ("outline only"), then one per area, all in one message. Put their plans together into one the user can read in two minutes: what gets built, in which parts, who does what, the estimate, and what they have to decide. Present it with ExitPlanMode. After the yes, start the lead with the approved plan in the brief. A job with one area needs only one planner.
+**In plan mode:** make the plan yourself, in two minutes of reading: what gets built, in which parts, the estimate, what the user has to decide. Present it with ExitPlanMode, and put the approved plan into the brief.
 
 ## 2. Start the lead
-One Agent call, `subagent_type: "orchestrate:team-lead"`. That's an Opus with an empty conversation. It leads the helpers there, because every step in this conversation would read everything said here again. It knows nothing of what was said, so the brief has:
-- the folder, how the tests run, and what's off limits (the user's rules, files somebody else is working on, nothing published, no installs)
-- **the user's own words**, complete, plus the decisions from this conversation that matter for the job
-- mode 2: `Mode file: ${CLAUDE_PLUGIN_ROOT}/skills/orchestrate/modes/improve.md`, mode 3: `Mode file: ${CLAUDE_PLUGIN_ROOT}/skills/orchestrate/modes/parallel.md`
+One Agent call, `subagent_type: "orchestrate:team-lead"`: an Opus with an empty conversation. It knows nothing of what was said, so the brief has, in this order and no longer than it needs to be:
+- the folder, how the tests run, what's off limits (the user's rules, files somebody else is working on, nothing published, no installs)
+- **the user's own words,** complete, and the decisions from this conversation that matter
+- in mode 2: `Mode file: ${CLAUDE_PLUGIN_ROOT}/skills/orchestrate/modes/improve.md`
 
-Don't solve the task in the brief. Then wait. Don't look in, and don't do parts of it here. Later wishes about the same job go to the same lead (SendMessage), because it still knows everything.
+Don't solve the task in the brief. Then wait. Don't look in, and don't do parts of it here. Later wishes about the same part go to the same lead (SendMessage) within a few minutes, else to a new one.
 
-Can't start `orchestrate:team-lead`? Read `${CLAUDE_PLUGIN_ROOT}/agents/team-lead.md` (and the mode file) and lead by it right here.
+Can't start `orchestrate:team-lead`, or this session doesn't run on Opus and can't start one? Read `${CLAUDE_PLUGIN_ROOT}/agents/team-lead.md` and lead by it right here.
+
+## Long jobs: in parts
+More than one lead gets done in about 20 minutes? Cut the job into parts, each with a result that can be checked.
+- **Parts that don't touch the same files start at the same time,** each with its own lead, at most two. Write into both briefs: "Another lead is working at the same time, so never more than five helpers at once." More than ten in all slows the computer down so much that it costs money (seen). The other parts wait their turn.
+- **A progress file in the project** (`PROGRESS.md`, or the one that's there): the goal in the user's words, what's decided, done and next, how to test. Bring it up to date after every part.
+- **A new lead for every part.** Its brief is the path of that file and the part.
+- **A new session when this one gets long.** After a part, if the count says "long conversation" or the user comes back after more than an hour, say in one line that a new session saves the most, with the sentence to start it: `/orchestrate-1 go on with PROGRESS.md`. If you have a tool that can propose a session, propose the next part with it. Never start it yourself. Don't suggest `/compact` or `autoCompactWindow` to save: worked out on five real sessions, that cost the same or more.
 
 ## 3. Check and answer
 A report is a claim. Run the tests or look at the result once yourself, and in the same call:
 
 ```
-python3 "${CLAUDE_PLUGIN_ROOT}/skills/orchestrate/scripts/tokens.py" count <agent id of the lead> --session ${CLAUDE_SESSION_ID} --read ... --lines ... --fixes ... --questions ... --hunts ...
+python3 "${CLAUDE_PLUGIN_ROOT}/skills/orchestrate/scripts/tokens.py" count <agent ids of all leads> --session ${CLAUDE_SESSION_ID}
 ```
-(the same numbers as before, corrected if the job turned out bigger or smaller)
 
-Then answer: the result first, in plain words, with what the user has to decide or know. In Token saver add the short table from the count: tokens and cost of the team, the estimate for Opus alone, and what was saved. Say that the first is counted and the second estimated. If nothing was saved, say that too.
+Then answer: the result first, in plain words, with what the user has to decide or know. In mode 1 add the short table: cost of the team (counted), Opus alone (estimated, with its range), and what was saved. If nothing was saved, say that. If the count shows money lost to breaks, say so in one line.
 
-**In improve** there are suggestions at the end. Put them to the user with AskUserQuestion: one question each, at most four, the recommendation first and marked "(Recommended)", and always a choice to leave it as it is. What they pick is the next round. Stop when the user has had enough or nothing is left.
+**In mode 2** there are suggestions at the end. Put them to the user with AskUserQuestion: one question each, at most four, the recommendation first and marked "(Recommended)", and always a choice to leave it as it is. What they pick is the next round. Stop when the user has had enough or nothing is left.

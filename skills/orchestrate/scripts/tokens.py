@@ -1,16 +1,20 @@
 #!/usr/bin/env python3
 """Tokens and cost of an /orchestrate job. Reads only this session's own usage numbers, sends nothing anywhere.
 
-  tokens.py plan  --session ID --read FILES... --lines N [--fixes N] [--questions N] [--hunts N]
+  tokens.py plan  --session ID --read FILES... --lines N [--fixes N] [--questions N] [--hunts N] [--tune N] [--pages N]
       Before the job: an ESTIMATE for Opus alone and for the team, and whether the job is big enough.
-  tokens.py count LEAD_ID --session ID [the same numbers]
-      After the job: what the team really used (COUNTED), next to the estimate for Opus alone.
+  tokens.py count LEAD_ID... --session ID [--wasted ID...]
+      After the job: what the team really used (COUNTED), next to an estimate for Opus alone. That one is made from the
+      team's own steps: without briefs, reports and what was read twice, replayed as one Opus conversation.
 
   --read       files or folders the job really has to read (not the whole project)
   --lines      new or changed lines, roughly
   --fixes      bugs to find and fix
   --questions  questions one look at the data or code can answer
   --hunts      questions that need experiments of their own ("can somebody cheat here, with numbers")
+  --tune       goals you only reach by changing something, running it and looking again
+  --pages      pages or screens that have to be opened and looked at
+  --wasted     only for count: helpers whose work was thrown away and done again by somebody else
 """
 import argparse, collections, glob, json, os, sys, tempfile, time
 
@@ -96,6 +100,97 @@ def family(session, agent):
     return out
 
 
+TALK = {'Agent', 'Task', 'SendMessage', 'SubagentHandback'}
+
+
+def steps(path):
+    """Every reply of a helper with what it wrote, what came in after it, and how much of it was talk between agents."""
+    seen, owner = collections.OrderedDict(), {}
+    with open(path, encoding='utf-8', errors='replace') as f:
+        for line in f:
+            try:
+                x = json.loads(line)
+            except ValueError:
+                continue
+            m = x.get('message') or {}
+            c = m.get('content')
+            if not isinstance(c, list):
+                c = []
+            if x.get('type') == 'assistant' and m.get('usage') and '<' not in (m.get('model') or ''):
+                s = seen.setdefault(m.get('id'), {'model': m.get('model'), 'start': stamp(x.get('timestamp')), 'talk': 0, 'all': 0, 'other': 0, 'got': []})
+                s['usage'], s['end'] = m['usage'], stamp(x.get('timestamp'))
+                for b in c:
+                    if b.get('type') == 'tool_use':
+                        owner[b.get('id')], n = m.get('id'), len(json.dumps(b.get('input')))
+                        s['all'] += n
+                        if b.get('name') in TALK:
+                            s['talk'] += n
+                        else:
+                            s['other'] += 1
+                    elif b.get('type') == 'text':
+                        s['all'] += len(b.get('text') or '')
+            elif x.get('type') == 'user':
+                for b in c:
+                    if b.get('type') == 'tool_result' and b.get('tool_use_id') in owner:
+                        y = b.get('content')
+                        s = seen[owner[b['tool_use_id']]]
+                        s['got'].append(y if isinstance(y, str) else '\n'.join(z.get('text') or '' for z in y or [] if isinstance(z, dict)))
+    out = list(seen.values())
+    for i, s in enumerate(out):
+        w, _, r, o, n = parts(s['usage'])
+        s['full'], s['wrote'], s['stored'] = w + r + n, o, w
+    for i, s in enumerate(out):
+        s['came'] = max(0, out[i + 1]['full'] - s['full'] - s['wrote']) if i + 1 < len(out) else 0
+        s['again'] = max(0, s['stored'] - max(0, s['full'] - out[i - 1]['full'])) if i else 0  # stored a second time
+        s['wait'] = s['start'] - out[i - 1]['end'] if i else 0
+    return out
+
+
+# What Opus would have needed of what a helper read and wrote: low, middle, high. With ten helpers side by side, some
+# doing the same job twice, much of it is only there because it's cheap. Checked on nine practice runs with version 2 whose
+# price with Opus alone is known: on average right, a single job off by up to about a third.
+LABOR = ({'opus': 1, 'sonnet': .7, 'haiku': .08}, {'opus': 1, 'sonnet': 1, 'haiku': .15}, {'opus': 1, 'sonnet': 1.3, 'haiku': .25})
+WANDER = 25  # a helper that takes more steps than this has lost its way, and Opus wouldn't have paid for that
+FULL, SHORT = 364000, 133000  # where a conversation gets shortened, and what is left of it
+
+
+def replay(files, start, store, wasted):
+    """What the team's work would have cost as one Opus conversation that begins at start: [(tokens, dollars)] for LABOR."""
+    p, team, first = PRICE['opus'], [(f, steps(f)) for f in files if not any(w in os.path.basename(f) for w in wasted)], {}
+    for s, f in sorted(((s, f) for f, ss in team for s in ss), key=lambda x: x[0]['start']):
+        twice = every = 0
+        for line in (l.strip() for g in s['got'] for l in g.split('\n')):
+            if len(line) >= 30:
+                every += len(line)
+                twice += len(line) if first.setdefault(line, f) != f else 0
+        s['new'] = 1 - twice / every if every else 1
+    out = []
+    for share in LABOR:
+        ctx, new, tokens, dollars = start, 0, 0, 0
+        for f, ss in team:
+            k = share[kind(ss[0]['model'])] if ss else 1
+            if k != 1 or ss and kind(ss[0]['model']) != 'opus':
+                k *= min(1, WANDER / max(1, len(ss)))
+            read = write = due = 0
+            for i, s in enumerate(ss):
+                last = i == len(ss) - 1
+                if not s['talk'] or s['other']:  # a step that only talks to the others is left out
+                    talk = s['talk'] / max(1, s['all'])
+                    write += k * s['wrote'] * (1 - talk)
+                    came = min(s['came'], sum(map(len, s['got'])) / 3.3) if s['talk'] else s['came']
+                    read += k * came * s['new']
+                    due += k
+                if due >= 1 or last and read + write:
+                    if ctx + new > FULL:
+                        dollars += (SHORT - 20000) * store / 1e6
+                        ctx, new = SHORT, 0
+                    dollars += (ctx * p[2] + new * store + write * p[3]) / 1e6
+                    tokens += ctx + new + write
+                    ctx, new, read, write, due = ctx + new, read + write, 0, 0, max(0, due - 1)
+        out.append((tokens, dollars))
+    return out
+
+
 def text_size(paths):
     chars = code = lines = 0
     for p in paths:
@@ -122,13 +217,17 @@ def size_job(a):
     Fitted to practice jobs that Opus did alone."""
     chars, wide = text_size(a.read)
     wide = min(110, max(35, wide))
-    read = 13000 + 1.3 * chars / 3.3 + 4500 * a.fixes + 9000 * a.questions
+    files = 1.3 * chars / 3.3
+    files = min(files, 100000) + .6 * max(0, files - 100000)  # with many files, nobody reads all of every one
+    read = 13000 + files + 4500 * a.fixes + 9000 * a.questions
     write = 2.5 * a.lines * wide / 3.3 + 2500 * a.fixes + 3500 * a.questions
     hard = a.hunts ** .5
     return read, write, HARD_READ * hard, HARD_WRITE * hard
 
 
 HARD_READ, HARD_WRITE = 185000, 40000
+# Dollars for Opus alone per goal to tune and per page to look at, and what a team pays of that. One real job each, so rough.
+TUNE, PAGE, TUNE_TEAM, PAGE_TEAM = 4.9, .8, .95, .75
 
 
 def run_of(ctx, steps, read, write, store):
@@ -143,22 +242,17 @@ def alone(job, start, store):
 
 
 def team(job, start, store):
-    """Four steps here, a light lead with an empty conversation, an Opus specialist for the hard part, helpers for
-    the labor. Fitted to the practice jobs done by the team."""
+    """Four steps here, a lead with an empty conversation that thinks, does the hard part and checks, and Haiku helpers
+    that do all the labor at once, some of it twice. Fitted to the practice jobs done with version 2."""
     r, w, hr, hw = job
-    short_cache = PRICE['opus'][0]
-    ways = [run_of(start, 4, 5000, 2500, store),
-            run_of(0, 7, 13300 + 13000 + .24 * r, 5500 + .1 * w, short_cache)]
-    if hr:
-        ways.append(run_of(0, 12 * (hr / HARD_READ), 11000 + EXPERT_READ * hr, EXPERT_WRITE * hw, short_cache))
-    # Past about 20,000 written tokens a job needs Sonnet and second tries more often.
-    helpers = .04 + (1.3 * (r + w) + 25 * max(0, w - 20500)) / 1e6
-    # With a hard question everybody has more to do, not only the specialist (seen in one practice job).
-    main, rest = ways[0][1], sum(x[1] for x in ways[1:]) + helpers
-    return sum(x[0] for x in ways), main + rest * (1.25 if hr else 1)
+    lead = run_of(0, 7 + 12 * hr / HARD_READ, 36000 + .35 * w + LEAD_READ * hr, 5000 + .27 * w + LEAD_WRITE * hw, PRICE['opus'][0])
+    main = run_of(start, 4, 5000, 2500, store)
+    helpers = HELP + HELP_READ * r / 1e6 + HELP_WRITE * w / 1e6
+    return main[0] + lead[0], main[1] + lead[1] + helpers
 
 
-EXPERT_READ, EXPERT_WRITE = .69, .71  # what the specialist needs of that, average of three runs
+LEAD_READ, LEAD_WRITE = .45, .45  # what the lead still needs of a hard question, after Haiku has prepared it
+HELP, HELP_READ, HELP_WRITE = .04, .7, 6
 
 
 def short(n):
@@ -176,8 +270,9 @@ def main():
     q.add_argument('agents', nargs='*')
     q.add_argument('--session', default='')
     q.add_argument('--read', nargs='*', default=[])
-    for k in ('lines', 'fixes', 'questions', 'hunts'):
+    for k in ('lines', 'fixes', 'questions', 'hunts', 'tune', 'pages'):
         q.add_argument('--' + k, type=int, default=0)
+    q.add_argument('--wasted', nargs='*', default=[])
     a = q.parse_args()
     if a.session.startswith('$'):
         a.session = ''
@@ -195,16 +290,26 @@ def main():
             since, start = s['time'], s['start']
         except (OSError, ValueError, KeyError):
             pass
+    here = sum(parts(now[0][1])[k] for k in (0, 2, 4)) if now else 0
     job = size_job(a)
     at, ad = alone(job, start, store)
+    extra = TUNE * a.tune + PAGE * a.pages
+    at, ad = at * (1 + extra / ad), ad + extra
 
     if a.what == 'plan':
         tt, td = team(job, start, store)
+        td = max(td, .35 * (ad - extra))  # never promise more than was measured
+        more = TUNE_TEAM * TUNE * a.tune + PAGE_TEAM * PAGE * a.pages
+        tt, td = tt * (1 + more / td), td + more
         save = 1 - td / ad
         print('ESTIMATE (can be off by about a third either way)')
         print(f'Opus alone: about {short(at)} Opus tokens, ${ad:.2f}')
         print(f'Team:       about {short(tt)} Opus tokens, ${td:.2f} with the helpers')
-        if ad - td < .25 or save < .25:
+        if start > 110000:
+            print(f'long conversation: this one holds {short(start)} tokens. In a new session the job would cost up to ${(start - FRESH) * (store + 1) / 1e6:.2f} less.')
+        if a.tune and save < .25:
+            print(f'saves little: about {max(0, save):.0%}. Tuning is one step after the other, so there is little to share out. In mode 1, do it alone and let a Haiku helper do the long runs.')
+        elif ad - td < .25 or save < .25:
             print(f'too small: the team would save {"nothing" if save < .05 else f"only about {save:.0%}"}. In mode 1, do it alone.')
         else:
             if a.hunts:
@@ -228,13 +333,19 @@ def main():
         if used[k]:
             print(f'  {k.capitalize():7}{used[k]:>12,} tokens')
     print(f'  Cost at list prices ${dollars:.2f}')
-    print(f'ESTIMATE for Opus alone (can be off by about a third): {short(at)} Opus tokens, ${ad:.2f}')
-    save, opus = 1 - dollars / ad, at - used['opus']
-    low, high = 1 - dollars / ad / (1 - SPREAD), 1 - dollars / ad / (1 + SPREAD)
-    if save > 0:
-        print(f'SAVED: about {save:.0%} of the cost (between {max(0, low):.0%} and {high:.0%}), about {short(max(0, opus))} Opus tokens')
+    all_steps = [s for f in files for s in steps(f)]
+    again = sum(cost(s['model'], {'cache_creation_input_tokens': s['again'], 'cache_creation': {'ephemeral_1h_input_tokens':
+                s['again'] if parts(s['usage'])[1] else 0}}) for s in all_steps if s['wait'] > 290 and s['again'] > 5000)
+    if again > .05:
+        print(f'  Of that ${again:.2f} for storing things again after long breaks')
+    (_, low), (tokens, middle), (_, high) = replay(files, min(start, FRESH), store, a.wasted)  # a long conversation isn't the team's merit
+    print(f'ESTIMATE for Opus alone, from the work the team did: {short(tokens)} Opus tokens, ${middle:.2f} (rough, between ${low:.2f} and ${high:.2f})')
+    if dollars < middle:
+        print(f'SAVED: probably {max(0, 1 - dollars / low):.0%} to {1 - dollars / middle:.0%} of the cost. Say the lower number: in practice this estimate was too high as often as too low.')
     else:
         print('SAVED: nothing. Opus alone would have been about as cheap or cheaper.')
+    if here > 180000:  # a new session starts at about 85,000, so earlier isn't worth it
+        print(f'long conversation: this one holds {short(here)} tokens, and every step reads them again. Go on in a new session.')
 
 
 if __name__ == '__main__':

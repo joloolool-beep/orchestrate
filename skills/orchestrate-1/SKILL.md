@@ -1,6 +1,6 @@
 ---
 name: orchestrate-1
-description: Quick start for /orchestrate in mode 1, Token saver (same quality, cheaper on medium and big jobs). Only when the user types /orchestrate-1.
+description: Quick start for /orchestrate in mode 1, Token saver (same quality for less, labor in parallel). Only when the user types /orchestrate-1.
 argument-hint: "[what to do]"
 ---
 
