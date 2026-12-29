@@ -23,6 +23,8 @@ Version 2.0, list prices from December 2026, one run each. [How this was measure
 
 `/orchestrate` alone shows a menu with both.
 
+If a short name doesn't work, use the long one: `/orchestrate:orchestrate-1`, `/orchestrate:orchestrate-2` or `/orchestrate:orchestrate`.
+
 ## Install
 
 **Let your Claude do it.** Open Claude Code and say:
@@ -41,7 +43,7 @@ Look at https://github.com/joloolool-beep/orchestrate and install the token savi
 ```bash
 git clone https://github.com/joloolool-beep/orchestrate.git ~/.claude/skills/orchestrate
 ```
-Then start a new Claude Code session.
+Then start a new Claude Code session. Claude Code loads plugins from this folder by itself.
 
 You need Claude Code, a plan that includes Opus, and Python 3 for the cost count. The helpers don't run in a normal chat.
 
@@ -64,7 +66,6 @@ Tips:
 - **Start in a new session.** In a long conversation, every step costs more.
 - **Say how it can be checked,** for example how the tests run.
 - **Very long jobs** are done in parts, with a progress file. Go on later with `/orchestrate-1 go on with PROGRESS.md`.
-- **A short name doesn't work?** Use the long one, like `/orchestrate:orchestrate-1`.
 
 ## How it works
 
@@ -126,7 +127,7 @@ The long job in detail:
 
 Good to know about these numbers:
 - **They're rough,** because it's one run each. Runs of earlier versions aren't listed. The long job ran on the final rules of 2.0, the other four on the ones shortly before.
-- **Your own conversation adds about $0.15 per job.** That matters in small jobs: the data job then saves about 18%, the bugs about 46%.
+- **Your own conversation adds about $0.15 per job.** That matters in small jobs. In a normal chat, the data job costs about $0.71 instead of $0.87 with Opus alone, so it saves 18%. The bug job costs about $0.89 instead of $1.64, so it saves 46%. (Opus alone costs a little more or less there than in the table, because a chat stores what it reads differently. These four numbers are worked out, not measured.)
 - **Fewer Opus tokens, but more tokens in all.** In the long job, Opus used 0.8 million instead of 8 million, and the helpers used 28 million. They're so cheap that it still costs 64% less.
 - **Not measured yet:** a real job that takes several hours.
 
@@ -143,7 +144,7 @@ Good to know about these numbers:
 | `skills/orchestrate/scripts/tokens.py` | The estimate and the real count. It only reads your own sessions' records on your computer and sends nothing anywhere |
 | `skills/orchestrate/scripts/breaks.py` | Tests your tests with random mistakes, always in a copy |
 
-The Haiku helpers keep what they've read for an hour instead of five minutes. That needs Claude Code 2.1.248 or later, and doesn't work while you're on extra usage.
+The Haiku helpers keep what they've read for an hour instead of five minutes. That needs Claude Code 2.1.248 or later. With an older version, or while you're on extra usage, everything still works, but it can cost a little more.
 
 ## License
 MIT, see [LICENSE](LICENSE). Use it, change it and share it, just keep the notice.

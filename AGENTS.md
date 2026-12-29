@@ -24,12 +24,17 @@ Your user pointed you here, probably to get a skill that saves tokens. This page
 
 ## Install
 
+It's a plugin, and it goes into the skills folder on purpose: Claude Code loads a folder in `~/.claude/skills/` as a plugin if it has a `.claude-plugin/plugin.json` ([docs](https://code.claude.com/docs/en/plugins/loading)). It then shows up as `orchestrate@skills-dir`.
+
 Run these one at a time.
 
-1. Check that the place is free. This should say "No such file or directory":
+1. Check what's there. The first two should show a version, the last one should say "No such file or directory":
    ```bash
+   git --version
+   python3 --version
    ls ~/.claude/skills/orchestrate
    ```
+   On a Mac without developer tools, the first two open a window that offers to install them. Your user decides that.
 2. Install:
    ```bash
    git clone --depth 1 https://github.com/joloolool-beep/orchestrate.git ~/.claude/skills/orchestrate
@@ -76,7 +81,7 @@ Examples:
 
 Please pass these on as they are:
 - It's one run per job at list prices from December 2026, so the numbers are rough.
-- The user's own conversation adds about $0.15 per job, which matters in small jobs.
+- The user's own conversation adds about $0.15 per job, which matters in small jobs. In a normal chat, the data job costs about $0.71 instead of $0.87 with Opus alone, so it saves 18%. The bug job costs about $0.89 instead of $1.64, so it saves 46%. These four numbers are worked out, not measured.
 - Opus used 61 to 90% fewer tokens, but all tokens together go up, because the cheap helpers read a lot. What goes down is the cost.
 - A job of several hours hasn't been measured yet.
 
@@ -89,7 +94,7 @@ Then start a new session. If it was uploaded to the user's account instead, they
 
 ## Remove
 
-Ask your user first. Then delete the folder `~/.claude/skills/orchestrate`. Nothing else was installed.
+Ask your user first. Then delete the folder `~/.claude/skills/orchestrate`. Nothing else was installed. If it was uploaded to the user's account, they remove it at https://claude.ai/customize/plugins.
 
 ## If something doesn't work
 
