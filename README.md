@@ -1,6 +1,6 @@
 # Orchestrate
 
-**A Claude Code plugin that gets you about the same quality as Opus working alone. In our five test jobs it cost 39 to 64% less.** One Opus thinks, decides and checks. A team of cheap Haiku helpers does the labor, all at the same time.
+**A Claude Code plugin that gets you about the same quality as Opus working alone. In our five test jobs it cost 39 to 64% less.** One Opus thinks, decides and checks. A team of cheap Haiku helpers does the labor, all at the same time. Below are the benchmark tests that were performed to measure the token efficiency and improvement claims: 
 
 | Job | Opus alone | With Orchestrate | Cost saved | Opus tokens saved |
 |---|---|---|---|---|
