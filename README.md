@@ -144,7 +144,7 @@ Good to know about these numbers:
 | `skills/orchestrate/scripts/tokens.py` | The estimate and the real count. It only reads your own sessions' records on your computer and sends nothing anywhere |
 | `skills/orchestrate/scripts/breaks.py` | Tests your tests with random mistakes, always in a copy |
 
-The Haiku helpers keep what they've read for an hour instead of five minutes. That needs Claude Code 2.1.248 or later. With an older version, or while you're on extra usage, everything still works, but it can cost a little more.
+The Haiku helpers keep what they've read for an hour instead of five minutes. That needs Claude Code 2.1.248 or later, and older versions aren't tested. While you're on extra usage (usage credits), Claude Code goes back to five minutes. The team still works then, but it can cost a little more.
 
 ## License
 MIT, see [LICENSE](LICENSE). Use it, change it and share it, just keep the notice.
