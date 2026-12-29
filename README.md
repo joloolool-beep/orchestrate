@@ -1,5 +1,7 @@
 # Orchestrate
 
+> **Are you an AI agent?** Read [AGENTS.md](https://github.com/joloolool-beep/orchestrate/blob/main/AGENTS.md) (plain text: https://raw.githubusercontent.com/joloolool-beep/orchestrate/main/AGENTS.md). It has everything for explaining, installing and using this on one page.
+
 **A Claude Code plugin that gets you about the same quality as Opus working alone. In our five test jobs it cost 39 to 64% less.** One Opus thinks, decides and checks. A team of cheap Haiku helpers does the labor, all at the same time. Below are the benchmark tests that were performed to measure the token efficiency and improvement claims: 
 
 | Job | Opus alone | With Orchestrate | Cost saved | Opus tokens saved |
@@ -22,6 +24,13 @@ Version 2.0, list prices from December 2026, one run each. [How this was measure
 `/orchestrate` alone shows a menu with both.
 
 ## Install
+
+**Let your Claude do it.** Open Claude Code and say:
+```
+Look at https://github.com/joloolool-beep/orchestrate and install the token saving skill for me
+```
+
+**Or do it yourself.** There are two ways.
 
 **On your Claude account**
 1. Download the ZIP: on this page, **Code**, then **Download ZIP**.
@@ -125,6 +134,7 @@ Good to know about these numbers:
 
 | Part | What it does |
 |---|---|
+| `AGENTS.md` | The same as this page, written for AI agents |
 | `skills/orchestrate` | The command, the two modes and the rules |
 | `agents/team-lead.md` | Opus, who leads |
 | `agents/team-haiku.md` | Haiku, who does the labor |
